@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Money Conversion</title>
+  <script src="https://js.hcaptcha.com/1/api.js" async defer></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -22,22 +23,21 @@
       box-shadow: 0 20px 40px rgba(0,0,0,0.15);
       padding: 32px;
       width: 100%;
-      max-width: 420px;
+      max-width: 480px;
     }
-    h1 {
-      margin: 0 0 24px;
-      text-align: center;
-      color: #333;
-      font-size: 28px;
+    h1 { margin: 0 0 16px; text-align: center; color: #333; font-size: 26px; }
+    .disclaimer {
+      background: #fff5f5;
+      border: 1px solid #fed7d7;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+      color: #c53030;
+      margin-bottom: 20px;
+      line-height: 1.4;
     }
     .field { margin-bottom: 16px; }
-    label {
-      display: block;
-      margin-bottom: 6px;
-      font-weight: 600;
-      color: #555;
-      font-size: 14px;
-    }
+    label { display: block; margin-bottom: 6px; font-weight: 600; color: #555; font-size: 14px; }
     input, select {
       width: 100%;
       padding: 12px;
@@ -45,10 +45,7 @@
       border-radius: 8px;
       font-size: 16px;
     }
-    input:focus, select:focus {
-      outline: none;
-      border-color: #667eea;
-    }
+    input:focus, select:focus { outline: none; border-color: #667eea; }
     button {
       width: 100%;
       padding: 14px;
@@ -61,7 +58,8 @@
       cursor: pointer;
       margin-top: 8px;
     }
-    button:hover { background: #5a67d8; }
+    button:disabled { background: #a0aec0; cursor: not-allowed; }
+    button:hover:not(:disabled) { background: #5a67d8; }
     .result {
       margin-top: 24px;
       padding: 16px;
@@ -71,53 +69,142 @@
       display: none;
     }
     .result.show { display: block; }
-    .amount { font-size: 28px; font-weight: 700; color: #2d3748; }
+    .amount { font-size: 26px; font-weight: 700; color: #2d3748; }
     .rate { color: #718096; margin-top: 4px; }
     .error { color: #e53e3e; margin-top: 12px; text-align: center; }
+    .age-gate, .main-app { display: none; }
+    .age-gate.active, .main-app.active { display: block; }
+    .h-captcha { margin: 16px 0; display: flex; justify-content: center; }
+    .note { font-size: 12px; color: #718096; margin-top: 8px; text-align: center; }
+    .metals-note { font-size: 11px; color: #718096; margin-top: 4px; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Money Conversion</h1>
+    <div id="ageGate" class="age-gate active">
+      <h1>Age Verification</h1>
+      <div class="disclaimer">
+        <strong>Important Disclaimer:</strong><br>
+        This tool provides informational reference exchange rates only. It is <strong>not</strong> financial, investment, tax, or legal advice.<br><br>
+        Rates are sourced from public central-bank reference data and may differ from rates offered by banks, payment processors, or money-transfer services.<br><br>
+        Use of this application is subject to applicable <strong>state and federal regulations</strong>. You are responsible for complying with all laws in your jurisdiction, including any restrictions on currency conversion, reporting, or money transmission.<br><br>
+        This service is for personal informational use by adults only.
+      </div>
 
-    <div class="field">
-      <label for="amount">Amount</label>
-      <input type="number" id="amount" value="1" min="0" step="any" />
+      <div class="field">
+        <label for="age">Select your age</label>
+        <select id="age" required>
+          <option value="">-- Select age --</option>
+          <option value="17">Under 18</option>
+          <option value="18">18</option>
+          <option value="19">19</option>
+          <option value="20">20</option>
+          <option value="21">21</option>
+          <option value="22">22</option>
+          <option value="23">23</option>
+          <option value="24">24</option>
+          <option value="25">25+</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Human Verification</label>
+        <div class="h-captcha" data-sitekey="YOUR_HCAPTCHA_SITE_KEY" data-callback="onCaptchaSuccess"></div>
+        <p class="note">Replace <code>YOUR_HCAPTCHA_SITE_KEY</code> with a free key from <a href="https://www.hcaptcha.com/" target="_blank">hcaptcha.com</a>.</p>
+      </div>
+
+      <button id="verifyBtn" disabled>Verify & Continue</button>
+      <div class="error" id="gateError"></div>
     </div>
 
-    <div class="field">
-      <label for="from">From</label>
-      <select id="from">
-        <option value="USD">USD - US Dollar</option>
-        <option value="EUR">EUR - Euro</option>
-        <option value="INR">INR - Indian Rupee</option>
-        <option value="GBP">GBP - British Pound</option>
-        <option value="JPY">JPY - Japanese Yen</option>
-      </select>
-    </div>
+    <div id="mainApp" class="main-app">
+      <h1>Money Conversion</h1>
+      <div class="disclaimer">
+        Informational rates only. Not financial advice. Subject to state & federal regulations. For adults 18+ only.
+      </div>
 
-    <div class="field">
-      <label for="to">To</label>
-      <select id="to">
-        <option value="INR">INR - Indian Rupee</option>
-        <option value="USD">USD - US Dollar</option>
-        <option value="EUR">EUR - Euro</option>
-        <option value="GBP">GBP - British Pound</option>
-        <option value="JPY">JPY - Japanese Yen</option>
-      </select>
-    </div>
+      <div class="field">
+        <label for="amount">Amount</label>
+        <input type="number" id="amount" value="1" min="0" step="any" />
+      </div>
 
-    <button id="convertBtn">Convert</button>
+      <div class="field">
+        <label for="from">From</label>
+        <select id="from">
+          <option value="USD">USD - US Dollar</option>
+          <option value="EUR">EUR - Euro</option>
+          <option value="INR">INR - Indian Rupee</option>
+          <option value="GBP">GBP - British Pound</option>
+          <option value="JPY">JPY - Japanese Yen</option>
+          <option value="XAU">XAU - Gold (troy oz)</option>
+          <option value="XAG">XAG - Silver (troy oz)</option>
+          <option value="XPT">XPT - Platinum (troy oz)</option>
+        </select>
+      </div>
 
-    <div class="result" id="result">
-      <div class="amount" id="resultAmount"></div>
-      <div class="rate" id="resultRate"></div>
+      <div class="field">
+        <label for="to">To</label>
+        <select id="to">
+          <option value="INR">INR - Indian Rupee</option>
+          <option value="USD">USD - US Dollar</option>
+          <option value="EUR">EUR - Euro</option>
+          <option value="GBP">GBP - British Pound</option>
+          <option value="JPY">JPY - Japanese Yen</option>
+          <option value="XAU">XAU - Gold (troy oz)</option>
+          <option value="XAG">XAG - Silver (troy oz)</option>
+          <option value="XPT">XPT - Platinum (troy oz)</option>
+        </select>
+      </div>
+      <p class="metals-note">Gold, Silver, and Platinum rates are per troy ounce (reference rates).</p>
+
+      <button id="convertBtn">Convert</button>
+
+      <div class="result" id="result">
+        <div class="amount" id="resultAmount"></div>
+        <div class="rate" id="resultRate"></div>
+      </div>
+      <div class="error" id="error"></div>
     </div>
-    <div class="error" id="error"></div>
   </div>
 
   <script>
     const API_BASE = 'http://localhost:8080/api/v1';
+    let captchaToken = null;
+    let isVerified = false;
+
+    const ageGate = document.getElementById('ageGate');
+    const mainApp = document.getElementById('mainApp');
+    const ageSelect = document.getElementById('age');
+    const verifyBtn = document.getElementById('verifyBtn');
+    const gateError = document.getElementById('gateError');
+
+    window.onCaptchaSuccess = function(token) {
+      captchaToken = token;
+      checkGateReady();
+    };
+
+    function checkGateReady() {
+      const age = parseInt(ageSelect.value, 10);
+      verifyBtn.disabled = !(age >= 18 && captchaToken);
+    }
+
+    ageSelect.addEventListener('change', checkGateReady);
+
+    verifyBtn.addEventListener('click', () => {
+      const age = parseInt(ageSelect.value, 10);
+      if (age < 18) {
+        gateError.textContent = 'You must be 18 or older to use this application.';
+        return;
+      }
+      if (!captchaToken) {
+        gateError.textContent = 'Please complete the human verification.';
+        return;
+      }
+      isVerified = true;
+      ageGate.classList.remove('active');
+      mainApp.classList.add('active');
+      gateError.textContent = '';
+    });
 
     const amountEl = document.getElementById('amount');
     const fromEl = document.getElementById('from');
@@ -126,7 +213,7 @@
     const resultAmount = document.getElementById('resultAmount');
     const resultRate = document.getElementById('resultRate');
     const errorEl = document.getElementById('error');
-    const btn = document.getElementById('convertBtn');
+    const convertBtn = document.getElementById('convertBtn');
 
     async function loadCurrencies() {
       try {
@@ -135,13 +222,18 @@
         const data = await res.json();
         if (!Array.isArray(data)) return;
 
+        const metals = ['XAU', 'XAG', 'XPT'];
+        const metalLabels = { XAU: 'Gold (troy oz)', XAG: 'Silver (troy oz)', XPT: 'Platinum (troy oz)' };
+
         const options = data
           .slice(0, 40)
           .map(c => `<option value="${c.iso_code}">${c.iso_code} - ${c.name}</option>`)
           .join('');
 
-        fromEl.innerHTML = options;
-        toEl.innerHTML = options;
+        const metalOptions = metals.map(m => `<option value="${m}">${m} - ${metalLabels[m]}</option>`).join('');
+
+        fromEl.innerHTML = options + metalOptions;
+        toEl.innerHTML = options + metalOptions;
         fromEl.value = 'USD';
         toEl.value = 'INR';
       } catch (e) {
@@ -150,10 +242,11 @@
     }
 
     async function convert() {
+      if (!isVerified) return;
       errorEl.textContent = '';
       resultEl.classList.remove('show');
-      btn.disabled = true;
-      btn.textContent = 'Converting...';
+      convertBtn.disabled = true;
+      convertBtn.textContent = 'Converting...';
 
       try {
         const amount = parseFloat(amountEl.value) || 0;
@@ -164,23 +257,29 @@
         if (!res.ok) throw new Error('Backend error');
 
         const data = await res.json();
-        resultAmount.textContent = `${data.amount} ${data.from} = ${Number(data.converted).toFixed(2)} ${data.to}`;
+        resultAmount.textContent = `${data.amount} ${data.from} = ${Number(data.converted).toFixed(4)} ${data.to}`;
         resultRate.textContent = `Rate: ${data.rate} (${data.date || 'latest'})`;
         resultEl.classList.add('show');
       } catch (e) {
-        errorEl.textContent = 'Could not convert. Make sure the Java backend is running.';
+        errorEl.textContent = 'Could not convert. Check the backend.';
       } finally {
-        btn.disabled = false;
-        btn.textContent = 'Convert';
+        convertBtn.disabled = false;
+        convertBtn.textContent = 'Convert';
       }
     }
 
-    btn.addEventListener('click', convert);
+    convertBtn.addEventListener('click', convert);
     amountEl.addEventListener('keypress', (e) => {
       if (e.key === 'Enter') convert();
     });
 
-    loadCurrencies();
+    const observer = new MutationObserver(() => {
+      if (mainApp.classList.contains('active')) {
+        loadCurrencies();
+        observer.disconnect();
+      }
+    });
+    observer.observe(mainApp, { attributes: true, attributeFilter: ['class'] });
   </script>
 </body>
 </html>
