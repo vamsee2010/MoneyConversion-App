@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Money Conversion</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+      padding: 32px;
+      width: 100%;
+      max-width: 420px;
+    }
+    h1 {
+      margin: 0 0 24px;
+      text-align: center;
+      color: #333;
+      font-size: 28px;
+    }
+    .field { margin-bottom: 16px; }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: #555;
+      font-size: 14px;
+    }
+    input, select {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    button:hover { background: #5a67d8; }
+    .result {
+      margin-top: 24px;
+      padding: 16px;
+      background: #f7fafc;
+      border-radius: 8px;
+      text-align: center;
+      display: none;
+    }
+    .result.show { display: block; }
+    .amount { font-size: 28px; font-weight: 700; color: #2d3748; }
+    .rate { color: #718096; margin-top: 4px; }
+    .error { color: #e53e3e; margin-top: 12px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Money Conversion</h1>
+
+    <div class="field">
+      <label for="amount">Amount</label>
+      <input type="number" id="amount" value="1" min="0" step="any" />
+    </div>
+
+    <div class="field">
+      <label for="from">From</label>
+      <select id="from">
+        <option value="USD">USD - US Dollar</option>
+        <option value="EUR">EUR - Euro</option>
+        <option value="INR">INR - Indian Rupee</option>
+        <option value="GBP">GBP - British Pound</option>
+        <option value="JPY">JPY - Japanese Yen</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="to">To</label>
+      <select id="to">
+        <option value="INR">INR - Indian Rupee</option>
+        <option value="USD">USD - US Dollar</option>
+        <option value="EUR">EUR - Euro</option>
+        <option value="GBP">GBP - British Pound</option>
+        <option value="JPY">JPY - Japanese Yen</option>
+      </select>
+    </div>
+
+    <button id="convertBtn">Convert</button>
+
+    <div class="result" id="result">
+      <div class="amount" id="resultAmount"></div>
+      <div class="rate" id="resultRate"></div>
+    </div>
+    <div class="error" id="error"></div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:8080/api/v1';
+
+    const amountEl = document.getElementById('amount');
+    const fromEl = document.getElementById('from');
+    const toEl = document.getElementById('to');
+    const resultEl = document.getElementById('result');
+    const resultAmount = document.getElementById('resultAmount');
+    const resultRate = document.getElementById('resultRate');
+    const errorEl = document.getElementById('error');
+    const btn = document.getElementById('convertBtn');
+
+    async function loadCurrencies() {
+      try {
+        const res = await fetch(`${API_BASE}/currencies`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data)) return;
+
+        const options = data
+          .slice(0, 40)
+          .map(c => `<option value="${c.iso_code}">${c.iso_code} - ${c.name}</option>`)
+          .join('');
+
+        fromEl.innerHTML = options;
+        toEl.innerHTML = options;
+        fromEl.value = 'USD';
+        toEl.value = 'INR';
+      } catch (e) {
+        console.warn('Using fallback currencies');
+      }
+    }
+
+    async function convert() {
+      errorEl.textContent = '';
+      resultEl.classList.remove('show');
+      btn.disabled = true;
+      btn.textContent = 'Converting...';
+
+      try {
+        const amount = parseFloat(amountEl.value) || 0;
+        const from = fromEl.value;
+        const to = toEl.value;
+
+        const res = await fetch(`${API_BASE}/convert?from=${from}&to=${to}&amount=${amount}`);
+        if (!res.ok) throw new Error('Backend error');
+
+        const data = await res.json();
+        resultAmount.textContent = `${data.amount} ${data.from} = ${Number(data.converted).toFixed(2)} ${data.to}`;
+        resultRate.textContent = `Rate: ${data.rate} (${data.date || 'latest'})`;
+        resultEl.classList.add('show');
+      } catch (e) {
+        errorEl.textContent = 'Could not convert. Make sure the Java backend is running.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Convert';
+      }
+    }
+
+    btn.addEventListener('click', convert);
+    amountEl.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') convert();
+    });
+
+    loadCurrencies();
+  </script>
+</body>
+</html>
